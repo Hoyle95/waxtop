@@ -37,11 +37,15 @@ pub fn run(quit: HANDLE) {
 
 fn data(window: HWND) -> NOTIFYICONDATAW { NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: window, uID: 1, ..Default::default() } }
 
-fn copy(to: &mut [u16], text: &str) { for (to, c) in to.iter_mut().zip(text.encode_utf16().chain([0])) { *to = c; } }
+fn wide<const N: usize>(text: &str) -> [u16; N] {
+    let mut all = [0; N];
+    for (to, c) in all[..N - 1].iter_mut().zip(text.encode_utf16()) { *to = c; }
+    all
+}
 
 fn tip(data: &mut NOTIFYICONDATAW) {
-    data.uFlags |= NIF_TIP | NIF_SHOWTIP;
-    copy(&mut data.szTip, if settings::PAUSED.load(Relaxed) { "Waxtop (paused)" } else { "Waxtop" });
+    data.uFlags = data.uFlags | NIF_TIP | NIF_SHOWTIP;
+    data.szTip = wide(if settings::PAUSED.load(Relaxed) { "Waxtop (paused)" } else { "Waxtop" });
 }
 
 unsafe fn add(window: HWND) {
@@ -64,8 +68,8 @@ unsafe fn tell(window: HWND, title: &str, text: &str) {
     let mut data = data(window);
     data.uFlags = NIF_INFO;
     data.dwInfoFlags = NIIF_USER;
-    copy(&mut data.szInfoTitle, title);
-    copy(&mut data.szInfo, text);
+    data.szInfoTitle = wide(title);
+    data.szInfo = wide(text);
     let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 

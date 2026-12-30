@@ -1,10 +1,10 @@
 # Waxtop
 
-![Glowing pink wax rising and sinking over a purple background](docs/waxtop.png)
+![Glowing wax on a desktop being cut, dragged, thrown and shaken apart with the mouse](docs/waxtop.webp)
 
 Molten wax for your Windows desktop. It drifts behind your icons, across all your monitors, and you can grab it, throw it and cut it with the mouse.
 
-For 64-bit Windows 10 (version 1803 or later) and Windows 11.
+For Windows 10 (version 1803 or later) and Windows 11, on x64, ARM and 32-bit PCs.
 
 [Instructions and more info](docs/guide.md)
 

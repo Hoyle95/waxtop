@@ -4,14 +4,14 @@
 
 ## What it needs
 
-- 64-bit Windows 10 (version 1803 or later) or Windows 11.
+- Windows 10 (version 1803 or later) or Windows 11. One installer covers x64, ARM and 32-bit PCs, and puts in the right version.
 - Graphics that support DirectX 11. Most PCs made since about 2012 have them.
 
 There is nothing else to install.
 
 ## Installing it
 
-1. Run `Waxtop-Setup-1.0.0.exe`. It doesn't need administrator rights.
+1. [Download the latest installer](https://github.com/Hoyle95/waxtop/releases/latest/download/Waxtop-Setup.exe) and run it. It doesn't need administrator rights.
 2. Windows may warn about an unknown publisher, because the installer isn't signed. Choose **More info**, then **Run anyway**.
 3. On the last page, choose whether to launch Waxtop now and whether to start it with Windows.
 
@@ -35,8 +35,13 @@ With the left button, on the bare desktop (hovering does nothing):
 
 ## Building it
 
-Needs Rust and Inno Setup 6. This makes `dist\Waxtop-Setup-1.0.0.exe`:
+Needs Rust. This makes `target\release\waxtop.exe` for your own PC:
 
+    cargo build --release
+
+The installer also needs Inno Setup 6, the three Rust targets and Visual Studio's ARM64 build tools. This makes `dist\Waxtop-Setup.exe`:
+
+    rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc i686-pc-windows-msvc
     .\build.ps1
 
 The version comes from `Cargo.toml`. Run the tests with `cargo test --release`, and measure the drawing speed with `cargo test --release speed -- --ignored --nocapture`.

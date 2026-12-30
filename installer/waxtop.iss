@@ -1,4 +1,4 @@
-#define Version GetVersionNumbersString("..\target\release\waxtop.exe")
+#define Version GetVersionNumbersString("..\dist\files\waxtop-x64.exe")
 #define Short Copy(Version, 1, RPos(".", Version) - 1)
 
 [Setup]
@@ -11,11 +11,10 @@ DefaultDirName={autopf}\Waxtop
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible arm64
 MinVersion=10.0.17134
 OutputDir=..\dist
-OutputBaseFilename=Waxtop-Setup-{#Short}
+OutputBaseFilename=Waxtop-Setup
 SetupIconFile=..\assets\waxtop.ico
 UninstallDisplayIcon={app}\Waxtop.exe
 WizardStyle=modern
@@ -27,7 +26,9 @@ CloseApplications=no
 WinVersionTooLowError=Waxtop needs Windows 10 version 1803 or later.
 
 [Files]
-Source: "..\target\release\waxtop.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion
+Source: "..\dist\files\waxtop-x64.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsX64OS
+Source: "..\dist\files\waxtop-arm64.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsArm64
+Source: "..\dist\files\waxtop-x86.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsX86OS
 
 [Icons]
 Name: "{autoprograms}\Waxtop"; Filename: "{app}\Waxtop.exe"
@@ -62,8 +63,12 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  Name: String;
 begin
-  ExtractTemporaryFile('waxtop.exe');
-  Exec(ExpandConstant('{tmp}\waxtop.exe'), '--stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Name := 'waxtop-x86.exe';
+  if IsX64OS then Name := 'waxtop-x64.exe';
+  if IsArm64 then Name := 'waxtop-arm64.exe';
+  ExtractTemporaryFile(Name);
+  Exec(ExpandConstant('{tmp}\') + Name, '--stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;

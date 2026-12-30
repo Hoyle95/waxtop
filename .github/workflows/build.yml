@@ -1,0 +1,65 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, target: x86_64-pc-windows-msvc, runner: windows-2022 }
+          - { name: x86, target: i686-pc-windows-msvc, runner: windows-2022 }
+          - { name: arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo test --release --target ${{ matrix.target }}
+      - run: .\build.ps1 -Only ${{ matrix.name }} -NoInstaller
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waxtop-${{ matrix.name }}
+          path: dist/files/waxtop-${{ matrix.name }}.exe
+  installer:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: waxtop-*
+          path: dist/files
+          merge-multiple: true
+      - run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: .\build.ps1 -InstallerOnly
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/Waxtop-Setup.exe
+  install:
+    needs: installer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2022, machine: 0x8664 }
+          - { runner: windows-2025, machine: 0x8664 }
+          - { runner: windows-11-arm, machine: 0xAA64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - run: .\installer\try.ps1 -Machine ${{ matrix.machine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.runner }}
+          path: pictures

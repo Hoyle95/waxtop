@@ -660,7 +660,7 @@ unsafe fn add_still(home: Home, area: RECT, pixels: &[u8], row: usize) -> Result
         let picture = CreateCompatibleBitmap(screen, width, height);
         let lines = SetDIBits(Some(screen), picture, 0, height as u32, pixels.as_ptr() as *const c_void, &about, DIB_RGB_COLORS);
         ReleaseDC(None, screen);
-        SetWindowLongPtrW(still.window, GWLP_USERDATA, picture.0 as isize);
+        SetWindowLongPtrW(still.window, GWLP_USERDATA, picture.0 as _);
         if lines == 0 { return Err(Error::from(E_FAIL)); }
         SetWindowPos(still.window, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)?;
         let _ = UpdateWindow(still.window);

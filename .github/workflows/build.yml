@@ -17,7 +17,7 @@ jobs:
           - { name: arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup target add ${{ matrix.target }}
       - run: cargo test --release --target ${{ matrix.target }}
       - run: .\build.ps1 -Only ${{ matrix.name }} -NoInstaller
@@ -29,7 +29,7 @@ jobs:
     needs: build
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           pattern: waxtop-*
@@ -52,7 +52,7 @@ jobs:
           - { runner: windows-11-arm, machine: 0xAA64 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: installer

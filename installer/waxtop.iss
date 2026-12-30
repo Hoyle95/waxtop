@@ -26,6 +26,9 @@ CloseApplications=no
 WinVersionTooLowError=Waxtop needs Windows 10 version 1803 or later.
 
 [Files]
+Source: "..\dist\files\waxtop-x64.exe"; Flags: dontcopy
+Source: "..\dist\files\waxtop-arm64.exe"; Flags: dontcopy
+Source: "..\dist\files\waxtop-x86.exe"; Flags: dontcopy
 Source: "..\dist\files\waxtop-x64.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsX64OS
 Source: "..\dist\files\waxtop-arm64.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsArm64
 Source: "..\dist\files\waxtop-x86.exe"; DestDir: "{app}"; DestName: "Waxtop.exe"; Flags: ignoreversion; Check: IsX86OS

@@ -10,7 +10,8 @@ function Save-Screen($name) {
     try { $drawing.CopyFromScreen($area.Left, $area.Top, 0, 0, $image.Size); $image.Save("$PWD\pictures\$name.png") } catch { Write-Warning "$_" }
 }
 "Windows $([Environment]::OSVersion.Version), explorer running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
-Start-Process dist\Waxtop-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+$setup = Start-Process dist\Waxtop-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=pictures\setup.log' -Wait -PassThru
+if ($setup.ExitCode) { Get-Content pictures\setup.log; throw "the installer failed with $($setup.ExitCode)" }
 $app = "$env:LOCALAPPDATA\Programs\Waxtop\Waxtop.exe"
 if (-not (Test-Path $app)) { $app = "$env:ProgramFiles\Waxtop\Waxtop.exe" }
 $bytes = [IO.File]::ReadAllBytes($app)

@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 
+mod about;
 mod colour;
+mod panel;
 mod physics;
 mod picker;
 mod pool;
@@ -30,7 +32,7 @@ const STILL: PCWSTR = w!("WaxtopStill");
 static SPOILT: AtomicBool = AtomicBool::new(false);
 static OLD: AtomicBool = AtomicBool::new(false);
 const HELP: &str = "waxtop [--colour #ff4d2e] [--lap MINUTES] [--blobs COUNT] [--mode dark|light] [--classic] [--each] [--no-mouse] [--fps COUNT] [--quality PERCENT] [--card NUMBER] | --stop | --startup on|off\n\n\
-    --colour  one colour, for this run\n--lap     minutes to go through every colour (default 6, 0 keeps one colour)\n--blobs   how much wax on a widescreen monitor, 1 to 40 (default 16)\n--mode    dark or light (default: follow Windows)\n--classic a simpler, flat look\n--each    a separate lamp on each monitor, even when they line up\n--no-mouse  ignore the mouse\n--fps     pictures a second, 10 to 240 (default 30; at least 60 while you play with it)\n--quality percent of full sharpness, 10 to 100 (default: automatic)\n--card    which graphics card draws, counting from 0\n--preview FILE.bmp  save one picture instead (--at SECONDS picks the moment)\n--stop    close the running copy\n--startup start with Windows, or not";
+    --colour  one colour, for this run\n--lap     minutes to go through every colour (default 6, 0 keeps one colour)\n--blobs   how much wax on a widescreen monitor, 1 to 40 (default 16)\n--mode    dark or light (default: what the menu says)\n--classic a simpler, flat look\n--each    a separate lamp on each monitor, even when they line up\n--no-mouse  ignore the mouse\n--fps     pictures a second, 10 to 240 (default 30; at least 60 while you play with it)\n--quality percent of full sharpness, 10 to 100 (default: automatic)\n--card    which graphics card draws, counting from 0\n--preview FILE.bmp  save one picture instead (--at SECONDS picks the moment)\n--stop    close the running copy\n--startup start with Windows, or not";
 
 struct Options { lap: f64, blobs: usize, classic: bool, each: bool, mouse: bool, fps: f64, light: Option<bool>, at: Option<f64>, quality: Option<f64>, card: Option<u32> }
 
@@ -314,7 +316,7 @@ unsafe fn show_lamp(options: &Options, quit: HANDLE, world: &mut World, home: Ho
     let timer = Owned::new(CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0).or_else(|_| CreateWaitableTimerExW(None, None, 0, TIMER_ALL_ACCESS.0))?);
     let mut stopwatch = Stopwatch::new(&gpu)?;
     let (mut judged, mut settled) = (Instant::now(), Instant::now());
-    let mut light = options.light.unwrap_or_else(|| light_mode());
+    let mut bright = light(options);
     let mut checked = Instant::now();
     let mut first = true;
     let mut before = Instant::now();
@@ -338,7 +340,7 @@ unsafe fn show_lamp(options: &Options, quit: HANDLE, world: &mut World, home: Ho
         if first || checked.elapsed() > Duration::from_millis(if screens.iter().any(|s| s.hidden || s.covered) { 100 } else { 300 }) {
             checked = Instant::now();
             if screens.iter().any(|s| !IsWindow(Some(s.window)).as_bool()) || monitors() != areas { return Ok(End::Changed); }
-            light = options.light.unwrap_or_else(|| light_mode());
+            bright = light(options);
             if stills.is_empty() { keep_above_wallpaper(home, &screens.iter().map(|s| s.window).collect::<Vec<_>>()); }
             let (locked, windows) = (locked(), windows());
             for s in &mut screens {
@@ -355,10 +357,10 @@ unsafe fn show_lamp(options: &Options, quit: HANDLE, world: &mut World, home: Ho
         if paused {
             mouse.let_go(lamps);
             if look.near(goal) && !settings::trying() {
-                (*chosen, *last_light) = (now_chosen, light);
+                (*chosen, *last_light) = (now_chosen, bright);
                 let mut made = Vec::new();
                 for s in &screens {
-                    made.push(capture(&gpu, &lamps[s.lamp], s.area, s.canvas, *time + s.start, options, *look, light, |pixels, row| add_still(home, s.area, pixels, row))?);
+                    made.push(capture(&gpu, &lamps[s.lamp], s.area, s.canvas, *time + s.start, options, *look, bright, |pixels, row| add_still(home, s.area, pixels, row))?);
                 }
                 let _ = DwmFlush();
                 *stills = made;
@@ -379,7 +381,7 @@ unsafe fn show_lamp(options: &Options, quit: HANDLE, world: &mut World, home: Ho
         let timed = screens.iter().any(due) && stopwatch.begin(&gpu);
         let mut painted: Vec<&mut Screen> = screens.iter_mut().filter(|s| due(s)).collect();
         for s in &painted {
-            if let Some(view) = &s.view { paint(&gpu, view, s.scale, &lamps[s.lamp], s.area, s.canvas, *time + s.start, options, *look, light); }
+            if let Some(view) = &s.view { paint(&gpu, view, s.scale, &lamps[s.lamp], s.area, s.canvas, *time + s.start, options, *look, bright); }
         }
         if timed { stopwatch.finish(&gpu); }
         for s in &mut painted {
@@ -690,7 +692,7 @@ unsafe fn hold(options: &Options, quit: HANDLE, wake: HANDLE, world: &World) -> 
         if woke.0 == WAIT_OBJECT_0.0 + 1 { checks = 5; } else if woke == WAIT_TIMEOUT { checks -= 1; } else { continue; }
 
         if !(settings::PAUSED.load(Relaxed) || world.software) || settings::single() != world.chosen { return false; }
-        if options.light.unwrap_or_else(|| light_mode()) != world.light { return false; }
+        if light(options) != world.light { return false; }
         if world.stills.iter().any(|s| !IsWindow(Some(s.window)).as_bool()) || !monitors().into_iter().eq(world.stills.iter().map(|s| s.area)) { return false; }
         let Ok(home) = find_home() else { continue };
         keep_above_wallpaper(home, &world.stills.iter().map(|s| s.window).collect::<Vec<_>>());
@@ -705,7 +707,7 @@ unsafe fn preview(options: &Options, file: &str) -> Result<()> {
     lamp.run(options.at.unwrap_or(0.).min(3600.) + 45., None);
     let mut bmp = b"BM".to_vec();
     for v in [54 + width * height * 4, 0, 54, 40, width, (height as i32).wrapping_neg() as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] { bmp.extend(v.to_le_bytes()); }
-    capture(&gpu, &lamp, canvas.area, canvas, options.at.unwrap_or_else(clock), options, Look::now(options), options.light.unwrap_or_else(|| light_mode()), |pixels, row| {
+    capture(&gpu, &lamp, canvas.area, canvas, options.at.unwrap_or_else(clock), options, Look::now(options), light(options), |pixels, row| {
         for line in pixels.chunks(row) { bmp.extend_from_slice(&line[..width as usize * 4]); }
         Ok(())
     })?;
@@ -811,10 +813,14 @@ unsafe fn locked() -> bool {
     }
 }
 
-unsafe fn light_mode() -> bool {
+unsafe fn light(options: &Options) -> bool { options.light.or_else(settings::light).unwrap_or_else(|| light_mode()) }
+
+unsafe fn light_mode() -> bool { light_taskbar(w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize")) }
+
+unsafe fn light_taskbar(key: PCWSTR) -> bool {
     let (mut value, mut size) = (0u32, 4u32);
-    let found = RegGetValueW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"), w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as *mut c_void), Some(&mut size));
-    found.is_ok() && value == 1
+    let found = RegGetValueW(HKEY_CURRENT_USER, key, w!("SystemUsesLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as *mut _), Some(&mut size));
+    found.is_ok() && value != 0
 }
 
 #[cfg(test)]
@@ -835,6 +841,22 @@ mod tests {
             ("upright beside wide", vec![area(0, 0, 2560, 1440), area(2560, -600, 1440, 2560)], vec![0, 1]),
             ("different sizes between a pair", vec![area(0, 0, 1920, 1080), area(1920, -360, 2560, 1440), area(4480, 0, 1920, 1080)], vec![0, 1, 2]),
         ]
+    }
+
+    #[test]
+    fn the_background_follows_the_taskbar_and_not_the_apps() {
+        use windows::Win32::System::Registry::*;
+        let key = w!("Software\\WaxtopThemeTest");
+        let set = |name: PCWSTR, value: u32| unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_DWORD.0, Some(&value as *const _ as *const _), 4).ok().unwrap() };
+        set(w!("AppsUseLightTheme"), 1);
+        let missing = unsafe { light_taskbar(key) };
+        set(w!("SystemUsesLightTheme"), 0);
+        let dark = unsafe { light_taskbar(key) };
+        set(w!("SystemUsesLightTheme"), 1);
+        set(w!("AppsUseLightTheme"), 0);
+        let light = unsafe { light_taskbar(key) };
+        unsafe { let _ = RegDeleteTreeW(HKEY_CURRENT_USER, key); }
+        assert_eq!((missing, dark, light), (false, false, true));
     }
 
     #[test]

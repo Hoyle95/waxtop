@@ -22,8 +22,10 @@ To remove it, uninstall Waxtop from **Settings > Apps > Installed apps**.
 Click the Waxtop icon by the clock:
 
 - **Colour**: slowly change through every colour, or choose one colour on a wheel. The wax follows as you move around the wheel; Apply keeps the colour and Close puts the old one back.
+- **Background**: follow Windows, light or dark. Follow Windows matches the colour of the taskbar.
 - **Pause**: freezes the wax where it is. The still picture stays on the desktop, and the graphics card and memory are given back until you resume.
 - **Start with Windows**
+- **About Waxtop**: the version, and links to send feedback or support the developer.
 - **Exit**
 
 With the left button, on the bare desktop (hovering does nothing):
@@ -58,7 +60,7 @@ The version comes from `Cargo.toml`. Run the tests with `cargo test --release`, 
 | `--card 1` | Which graphics card draws, counting from 0 |
 | `--no-mouse` | Ignores the mouse |
 | `--fps 30` | Pictures a second. It goes up to 60 while you play with the wax |
-| `--mode dark` | `dark` or `light`; without it, follows the Windows app mode |
+| `--mode dark` | `dark` or `light`; without it, uses the choice in the menu |
 | `--classic` | A simpler, flat look |
 | `--preview FILE.bmp` | Saves one picture instead of starting; `--at SECONDS` picks the moment |
 | `--startup on` | `on` or `off`: start with Windows |

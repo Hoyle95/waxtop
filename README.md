@@ -2,11 +2,13 @@
 
 ![Glowing wax on a desktop being cut, dragged, thrown and shaken apart with the mouse](docs/waxtop.webp)
 
+<p align="center"><a href="https://github.com/Hoyle95/waxtop/releases/latest/download/Waxtop-Setup.exe"><img src="docs/download.svg" alt="Download latest now" width="300"></a></p>
+
 Molten wax for your Windows desktop. It drifts behind your icons, across all your monitors, and you can grab it, throw it and cut it with the mouse.
 
 For Windows 10 (version 1803 or later) and Windows 11, on x64, ARM and 32-bit PCs.
 
-[Instructions and more info](docs/guide.md)
+[Instructions and more info](docs/guide.md) · [Changelog](CHANGELOG.md)
 
 ## Feedback
 

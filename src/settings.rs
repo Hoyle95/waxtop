@@ -12,6 +12,7 @@ pub static PAUSED: AtomicBool = AtomicBool::new(false);
 static COLOUR: AtomicU32 = AtomicU32::new(0xff4d2e);
 pub static WAKE: AtomicUsize = AtomicUsize::new(0);
 static TRYING: AtomicU32 = AtomicU32::new(0);
+static BACKGROUND: AtomicU32 = AtomicU32::new(0);
 
 fn read(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let (mut value, mut size) = (0u32, 4u32);
@@ -22,7 +23,18 @@ fn write(name: PCWSTR, value: u32) {
     unsafe { let _ = RegSetKeyValueW(HKEY_CURRENT_USER, KEY, name, REG_DWORD.0, Some(&value as *const _ as *const _), 4); }
 }
 
-pub fn load() { if let Some(c) = read(KEY, w!("Colour")) { COLOUR.store(c & 0x1ff_ffff, Relaxed); } }
+pub fn load() {
+    if let Some(c) = read(KEY, w!("Colour")) { COLOUR.store(c & 0x1ff_ffff, Relaxed); }
+    if let Some(b) = read(KEY, w!("Background")) { BACKGROUND.store(b, Relaxed); }
+}
+
+pub fn light() -> Option<bool> { match BACKGROUND.load(Relaxed) { 1 => Some(true), 2 => Some(false), _ => None } }
+pub fn use_light(light: Option<bool>) {
+    let b = match light { None => 0, Some(true) => 1, Some(false) => 2 };
+    BACKGROUND.store(b, Relaxed);
+    write(w!("Background"), b);
+    wake();
+}
 
 pub fn single() -> Option<Rgb> {
     [&TRYING, &COLOUR].iter().map(|c| c.load(Relaxed)).find(|c| c & SINGLE != 0).map(colour::unpack)

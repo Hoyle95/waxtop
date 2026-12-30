@@ -1,4 +1,4 @@
-use crate::{picker, settings};
+use crate::{about, picker, settings};
 use std::{cell::Cell, mem::size_of, sync::atomic::Ordering::Relaxed};
 use windows::{core::*, Win32::{Foundation::*, Graphics::Gdi::*, System::{LibraryLoader::GetModuleHandleW, Threading::SetEvent}, UI::{Shell::*, WindowsAndMessaging::*}}};
 
@@ -11,6 +11,10 @@ const CHANGING: usize = 2;
 const SINGLE: usize = 3;
 const STARTUP: usize = 4;
 const EXIT: usize = 5;
+const ABOUT: usize = 6;
+const FOLLOW: usize = 7;
+const LIGHT: usize = 8;
+const DARK: usize = 9;
 
 thread_local! {
     static QUIT: Cell<HANDLE> = Cell::new(Default::default());
@@ -28,7 +32,7 @@ pub fn run(quit: HANDLE) {
         if settings::first_time() { tell(window, "Waxtop is running", "Click this icon to change the colour, pause or exit. Click, drag and throw the wax on your desktop."); }
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {
-            if picker::takes(&message) { continue; }
+            if picker::takes(&message) || about::takes(&message) { continue; }
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
         }
@@ -74,15 +78,20 @@ unsafe fn tell(window: HWND, title: &str, text: &str) {
 }
 
 unsafe fn menu(window: HWND, x: i32, y: i32) {
-    let (Ok(menu), Ok(colours)) = (CreatePopupMenu(), CreatePopupMenu()) else { return };
+    let (Ok(menu), Ok(colours), Ok(backgrounds)) = (CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu()) else { return };
     let ticked = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
     let single = settings::single().is_some();
     let _ = AppendMenuW(colours, MF_STRING, CHANGING, w!("Slowly change through every colour"));
     let _ = AppendMenuW(colours, MF_STRING, SINGLE, w!("One colour..."));
     let _ = CheckMenuRadioItem(colours, CHANGING as u32, SINGLE as u32, if single { SINGLE } else { CHANGING } as u32, MF_BYCOMMAND.0);
     let _ = AppendMenuW(menu, MF_POPUP, colours.0 as usize, w!("Colour"));
+    for (item, text) in [(FOLLOW, w!("Follow Windows")), (LIGHT, w!("Light")), (DARK, w!("Dark"))] { let _ = AppendMenuW(backgrounds, MF_STRING, item, text); }
+    let used = match settings::light() { None => FOLLOW, Some(true) => LIGHT, Some(false) => DARK };
+    let _ = CheckMenuRadioItem(backgrounds, FOLLOW as u32, DARK as u32, used as u32, MF_BYCOMMAND.0);
+    let _ = AppendMenuW(menu, MF_POPUP, backgrounds.0 as usize, w!("Background"));
     let _ = AppendMenuW(menu, MF_STRING, PAUSE, if settings::PAUSED.load(Relaxed) { w!("Resume") } else { w!("Pause") });
     let _ = AppendMenuW(menu, MF_STRING | ticked(settings::starts_with_windows()), STARTUP, w!("Start with Windows"));
+    let _ = AppendMenuW(menu, MF_STRING, ABOUT, w!("About Waxtop"));
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
     let _ = AppendMenuW(menu, MF_STRING, EXIT, w!("Exit"));
     let _ = SetForegroundWindow(window);
@@ -109,6 +118,10 @@ unsafe fn choose(window: HWND, item: usize) {
         }
         CHANGING => settings::use_changing(),
         SINGLE => picker::open(),
+        ABOUT => about::open(),
+        FOLLOW => settings::use_light(None),
+        LIGHT => settings::use_light(Some(true)),
+        DARK => settings::use_light(Some(false)),
         STARTUP => {
             if let Err(e) = settings::start_with_windows(!settings::starts_with_windows()) { tell(window, "That could not be changed", &e.message()); }
         }
